@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Raspberry Pi 4: zwei RTMP-Streams fest auf HDMI 1 und HDMI 2 (Sway + mpv).
 # Aufruf:  sudo bash install-pi4-hdmi.sh PFAD1 PFAD2
-#   PFAD = MediaMTX-Pfad, z. B. cam5 oder live/drohne1
-# Optional: sudo SERVER=host:port MODE=1920x1080@50Hz HWDEC=no bash install-pi4-hdmi.sh PFAD1 PFAD2
+#   PFAD = MediaMTX-Pfad, z. B. live/drohne_hans live/drohne_nino
+# Optional: sudo SERVER=host:port MODE=1920x1080@50Hz HWDEC=v4l2m2m-copy bash install-pi4-hdmi.sh PFAD1 PFAD2
 set -Eeuo pipefail
 
 SERVER="${SERVER:-srt-server.taila45eb0.ts.net:1935}"
 MODE="${MODE:-1920x1080}"
-HWDEC="${HWDEC:-v4l2m2m-copy}"
+HWDEC="${HWDEC:-no}"
 
 fail() { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
 
@@ -29,7 +29,8 @@ xwayland disable
 default_border none
 seat * hide_cursor 1000
 output * bg #000000 solid_color
-output * mode $MODE
+output HDMI-A-1 mode $MODE pos 0 0
+output HDMI-A-2 mode $MODE pos 1920 0
 workspace 1 output HDMI-A-1
 workspace 2 output HDMI-A-2
 for_window [title="^hdmi1\$"] move container to workspace number 1, fullscreen enable
@@ -48,6 +49,8 @@ RuntimeDirectoryMode=0700
 Environment=XDG_RUNTIME_DIR=/run/sway-hdmi
 Environment=LIBSEAT_BACKEND=seatd
 Environment=WLR_LIBINPUT_NO_DEVICES=1
+Environment=WLR_RENDERER=gles2
+Environment=WLR_DRM_DEVICES=/dev/dri/card1
 ExecStart=/usr/bin/sway -c /etc/sway-hdmi.conf
 Restart=always
 RestartSec=2
@@ -58,6 +61,9 @@ UNIT
 
 i=1
 for p in "$@"; do
+    sleep_sec=$((i + 2))
+    restart_sec=3
+    [[ $i -eq 2 ]] && restart_sec=5
     cat >"/etc/systemd/system/rtmp-hdmi$i.service" <<UNIT
 [Unit]
 Description=RTMP $p auf HDMI-A-$i
@@ -68,9 +74,10 @@ StartLimitIntervalSec=0
 [Service]
 Environment=XDG_RUNTIME_DIR=/run/sway-hdmi
 Environment=WAYLAND_DISPLAY=wayland-1
-ExecStart=/usr/bin/mpv --title=hdmi$i --vo=gpu --gpu-context=wayland --hwdec=$HWDEC --fs --no-osc --no-audio --no-input-default-bindings --profile=low-latency --no-cache --untimed --network-timeout=5 rtmp://$SERVER/$p
+ExecStartPre=/bin/sleep $sleep_sec
+ExecStart=/usr/bin/mpv --title=hdmi$i --vo=gpu --gpu-context=wayland --opengl-es=yes --hwdec=$HWDEC --fs --no-osc --no-audio --no-input-default-bindings rtmp://$SERVER/$p
 Restart=always
-RestartSec=2
+RestartSec=$restart_sec
 
 [Install]
 WantedBy=multi-user.target
