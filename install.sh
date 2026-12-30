@@ -75,7 +75,7 @@ StartLimitIntervalSec=0
 Environment=XDG_RUNTIME_DIR=/run/sway-hdmi
 Environment=WAYLAND_DISPLAY=wayland-1
 ExecStartPre=/bin/sleep $sleep_sec
-ExecStart=/usr/bin/mpv --title=hdmi$i --vo=gpu --gpu-context=wayland --opengl-es=yes --hwdec=$HWDEC --fs --no-osc --no-audio --no-input-default-bindings rtmp://$SERVER/$p
+ExecStart=/usr/bin/mpv --title=hdmi$i --vo=wlshm --hwdec=$HWDEC --fs --no-osc --no-audio --no-input-default-bindings rtmp://$SERVER/$p
 Restart=always
 RestartSec=$restart_sec
 
